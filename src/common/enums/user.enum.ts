@@ -1,22 +1,22 @@
 
 export enum Role {
-    ADMIN = "ADMIN",
-    USER = "USER",
+    ADMIN = "Admin",
+    USER = "User",
 }
 
 export enum Gender {
-    MALE = "MALE",
-    FEMALE = "FEMALE",
+    MALE = "Male",
+    FEMALE = "Female",
 }
 
 export enum Status {
-    ACTIVE = "ACTIVE",
-    INACTIVE = "INACTIVE",
+    ACTIVE = "Active",
+    INACTIVE = "Inactive",
 }
 
 export enum UserProvider {
-    LOCAL = "LOCAL",
-    GOOGLE = "GOOGLE",
-    FACEBOOK = "FACEBOOK",
-    APPLE = "APPLE",
+    LOCAL = "Local",
+    GOOGLE = "Google",
+    FACEBOOK = "Facebook",
+    APPLE = "Apple",
 }

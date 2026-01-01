@@ -1,17 +1,23 @@
 import { Injectable, ConflictException, InternalServerErrorException, NotFoundException, BadRequestException } from '@nestjs/common';
-import { ConfirmEmailDto, CreateUserDto, loginDto, ResendOtpDto, signupDto, UpdateUserDto } from './dto/userdto';
-import { UserRepo, OtpRepo } from 'src/DB/repositories';
+import { ConfirmEmailDto, CreateUserDto, loginDto, ResendOtpDto, signupDto, UpdateUserDto, AddToWishlistDto } from './dto/userdto';
+import { UserRepo, OtpRepo, ProductRepo } from 'src/DB/repositories';
 import { OtpDocument, UserDocument } from 'src/DB';
 import { generateOTP } from 'src/common/service';
 import { hashh, comparee } from 'src/common/hash';
-import { createToken, UserType } from 'src/common/token';
+import { TokenService } from 'src/common/token';
 import { Role } from 'src/common/enums';
+import { UserType } from 'src/common/enums/token.enum';
+import { StorageEnum } from 'src/common/enums/multer.enum';
+import { S3Service } from 'src/common/service/s3.service';
 
 @Injectable()
 export class UserService {
   constructor(
     private readonly UserRepo: UserRepo,
-    private readonly OtpRepo: OtpRepo
+    private readonly OtpRepo: OtpRepo,
+    private readonly tokenService: TokenService,
+    private readonly s3Service: S3Service,
+    private readonly ProductRepo: ProductRepo
   ) { }
 
   private async sendOtp(user: UserDocument) {
@@ -114,38 +120,110 @@ export class UserService {
     }
 
     const userType = user.role === Role.ADMIN ? UserType.admin : UserType.user;
-    const tokens = createToken(user._id, userType);
+    const tokens = this.tokenService.createToken(user._id, userType);
 
     return {
       message: 'Login successful',
-      user: {
-        _id: user._id,
-        fname: user.fname,
-        lname: user.lname,
-        email: user.email,
-        role: user.role,
-      },
       ...tokens
     };
   }
+
+  async uploadFile(file: Express.Multer.File, decodedToken: any) {
+    console.log(decodedToken);
+    const url = await this.s3Service.uploadFile({
+      file,
+      storageType: StorageEnum.cloud,
+      path: `userss/${decodedToken.userId}/profileImage/`,
+      ACL: 'private',
+    });
+    return url;
+  }
+
 
   create(body: CreateUserDto) {
     return this.UserRepo.create(body);
   }
 
   findAll() {
-    return `This action returns all user`;
+    return this.UserRepo.find({});
   }
 
   findOne(id: number) {
-    return `This action returns a #${id} user`;
+    return this.UserRepo.findOne({ filter: { _id: id } });
   }
 
   update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
+    return this.UserRepo.updateOne({ filter: { _id: id } }, updateUserDto);
   }
 
   remove(id: number) {
-    return `This action removes a #${id} user`;
+    return this.UserRepo.deleteOne({ filter: { _id: id } });
+  }
+
+
+  async addToWishlist(userId: string, productId: string) {
+    const product = await this.ProductRepo.findOne({ filter: { _id: productId } });
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    const user = await this.UserRepo.findOne({ filter: { _id: userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (user.wishlist.some(id => id.toString() === productId)) {
+      throw new BadRequestException('Product already in wishlist');
+    }
+
+    user.wishlist.push(productId as any);
+    await user.save();
+
+    return { message: 'Product added to wishlist successfully' };
+  }
+
+  async removeFromWishlist(userId: string, productId: string) {
+    const user = await this.UserRepo.findOne({ filter: { _id: userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const productIndex = user.wishlist.findIndex(id => id.toString() === productId);
+    if (productIndex === -1) {
+      throw new NotFoundException('Product not found in wishlist');
+    }
+
+    user.wishlist.splice(productIndex, 1);
+    await user.save();
+
+    return { message: 'Product removed from wishlist successfully' };
+  }
+
+  async getWishlist(userId: string) {
+    const user = await this.UserRepo.findOne({
+      filter: { _id: userId },
+      options: { populate: 'wishlist' }
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return {
+      wishlist: user.wishlist,
+      count: user.wishlist.length
+    };
+  }
+
+  async clearWishlist(userId: string) {
+    const user = await this.UserRepo.findOne({ filter: { _id: userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    user.wishlist = [];
+    await user.save();
+
+    return { message: 'Wishlist cleared successfully' };
   }
 }

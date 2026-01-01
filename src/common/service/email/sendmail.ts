@@ -4,16 +4,14 @@ import Mail from "nodemailer/lib/mailer";
 
 export const sendmail = async (mailoptions: Mail.Options) => {
 
-    // Check if email credentials are configured
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
         throw new Error("Email credentials not configured. Please set EMAIL_USER and EMAIL_PASS in .env file");
     }
 
     console.log("Attempting to send email from:", process.env.EMAIL_USER, "to:", mailoptions.to);
 
-    // create reusable transporter
     const transporter = nodemailer.createTransport({
-        service: "gmail", // or smtp details
+        service: "gmail",
         port: 465,
         secure: true,
         auth: {
@@ -21,11 +19,10 @@ export const sendmail = async (mailoptions: Mail.Options) => {
             pass: process.env.EMAIL_PASS,
         },
         tls: {
-            rejectUnauthorized: false, // بيتجاهل مشكلة الشهادة
+            rejectUnauthorized: false,
         },
     });
 
-    // send mail
     try {
         const info = await transporter.sendMail({
             from: '"Ecommerce app" <' + process.env.EMAIL_USER + '>',
@@ -42,7 +39,6 @@ export const sendmail = async (mailoptions: Mail.Options) => {
 
 }
 
-// generate otp from six numbers
 export const generateOTP = (length: number): string => {
     let otp = "";
     for (let i = 0; i < length; i++) {

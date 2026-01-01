@@ -1,5 +1,5 @@
 import { Prop, Virtual, Schema, SchemaFactory, MongooseModule } from '@nestjs/mongoose';
-import { HydratedDocument } from "mongoose";
+import { HydratedDocument, Schema as MongooseSchema } from "mongoose";
 import { Gender, Role, UserProvider } from "src/common/enums";
 
 export type UserDocument = HydratedDocument<User>;
@@ -35,7 +35,7 @@ export class User {
     @Prop({ required: true, trim: true })
     password: string;
 
-    @Prop({ default: Role.USER })
+    @Prop({ type: String, enum: Role, default: Role.USER })
     role: Role;
 
     @Prop({ default: 18 })
@@ -52,6 +52,9 @@ export class User {
 
     @Prop({ default: null })
     changecredintialsAt: Date;
+
+    @Prop({ type: [{ type: MongooseSchema.Types.ObjectId, ref: 'Product' }], default: [] })
+    wishlist: MongooseSchema.Types.ObjectId[];
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
